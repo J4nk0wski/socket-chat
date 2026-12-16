@@ -1,0 +1,43 @@
+name: Build and Release Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja Pythona
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalacja narzędzia build
+        run: python -m pip install --upgrade pip build
+
+      - name: Zbudowanie paczki (.whl i .tar.gz)
+        run: python -m build
+
+      - name: Zapisanie paczki w GitHub Actions (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: socket-chat-dist
+          path: dist/*
+
+      - name: Publikacja jako GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "Wersja ${GITHUB_REF_NAME}" \
+            --notes "Automatycznie zbudowana paczka projektu socket-chat."
